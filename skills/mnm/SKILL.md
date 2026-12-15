@@ -53,6 +53,10 @@ With the `mnm` MCP server and guard hooks installed (`npx -y github:8bitgfx/mnm 
 
 Without the server, use the scripts: `council.py start --stage <s> --subject "..." --wait`, `audit.py`, `checks.py`, `ledger.py`, `memory.py`, and `chat.py start` for the panel. Never pick models yourself: if `~/.mnm/config.json` has none, ask the user ([setup.md](./references/setup.md)).
 
+## The user's rules
+
+When the user corrects you, rejects an approach or locks a choice, save it at once: `memory.py add --kind rule --who user --text "<the rule, in their words>"` (add `--global` for "always"/"never" rules that hold in every project; `memory.py retire` when they withdraw one). Answers to intent questions are `--kind decision`. Every council packet lists both, so reviewers flag work that breaks them and nobody asks again.
+
 ## Before any claim
 
 Load [pre-ship.md](./protocols/pre-ship.md): the gate receipts, the scope of the claim, its mechanism, and why it matters.
