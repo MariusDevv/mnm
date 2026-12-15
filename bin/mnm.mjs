@@ -5,7 +5,7 @@
  * Usage:
  *   npx -y github:8bitgfx/mnm install   [--agent <name|all>] [--dry-run]
  *   npx -y github:8bitgfx/mnm setup     [--yes] [--hosts a,b] [--viewer side|browser|off]
- *                                       [--frontier "a,b"] [--cheap "a,b"|none] [--routing cross-family|same]
+ *                                       [--frontier "a,b"] [--cheap "a,b"|none] [--cheap-roles scout|none] [--routing cross-family|same]
  *   npx -y github:8bitgfx/mnm doctor
  *   npx -y github:8bitgfx/mnm uninstall [--agent <name|all>] [--dry-run]
  *
@@ -215,10 +215,10 @@ function copyDir(src, dst) {
 function parseArgs(argv) {
   const args = argv.slice(2);
   const cmd = args[0] && !args[0].startsWith("-") ? args[0] : "help";
-  const o = { cmd, agent: null, dryRun: false, yes: false, noHooks: false, hosts: null, viewer: null, routing: null, frontier: null, cheap: null };
+  const o = { cmd, agent: null, dryRun: false, yes: false, noHooks: false, hosts: null, viewer: null, routing: null, frontier: null, cheap: null, cheapRoles: null };
   const valued = {
     "--agent": "agent", "--hosts": "hosts", "--viewer": "viewer", "--routing": "routing",
-    "--frontier": "frontier", "--cheap": "cheap",
+    "--frontier": "frontier", "--cheap": "cheap", "--cheap-roles": "cheapRoles",
   };
   for (let i = 1; i < args.length; i++) {
     const a = args[i];
@@ -457,6 +457,7 @@ async function cmdSetup(o) {
   const detected = detectAgents();
   const prevModels = prev.models || {};
   let cfg = {
+    ...prev, // keep keys this wizard does not ask about
     hosts: parseHosts(o.hosts) || prev.hosts || detected,
     viewer: pick("viewer", o.viewer, prev.viewer || DEFAULTS.viewer),
     models: {
@@ -464,6 +465,9 @@ async function cmdSetup(o) {
       cheap: parseModels(o.cheap) ?? prevModels.cheap ?? [],
     },
     routing: pick("routing", o.routing, prev.routing || DEFAULTS.routing),
+    // Roles allowed on the cheap models. Only the Scout may be; reviewers and the Questioner stay frontier.
+    cheap_roles: o.cheapRoles == null ? prev.cheap_roles || []
+      : o.cheapRoles.split(",").map((x) => x.trim()).filter((x) => x === "scout"),
   };
   const interactive = !o.yes && process.stdin.isTTY && process.stdout.isTTY;
   if (interactive) {
@@ -498,8 +502,13 @@ async function cmdSetup(o) {
     await list("cheap", "4/5  Cheaper models, if any",
       [
         "Used only for bulk, low-risk work: Scout searches, summaries, formatting.",
+        "OpenCode models work too, free ones included: opencode:<provider>/<model>.",
         "Type none to always use frontier models.",
       ], "none");
+    if (cfg.models.cheap.length && o.cheapRoles == null) {
+      const a = (await rl.question(`Let the Scout run on ${cfg.models.cheap[0]}? Reviewers stay frontier. [y/N]: `)).trim();
+      cfg.cheap_roles = /^y/i.test(a) ? ["scout"] : [];
+    }
     await q("routing", "5/5  Reviewer and Socratic Questioner model family", [
       { value: "cross-family", label: "cross-family  a different family than the Builder when your list allows (recommended)" },
       { value: "same", label: "same          the Builder's model" },
@@ -514,6 +523,7 @@ async function cmdSetup(o) {
     console.log(`  viewer    ${cfg.viewer}`);
     console.log(`  frontier  ${cfg.models.frontier.join(", ") || "none yet (MnM will ask on first use)"}`);
     console.log(`  cheap     ${cfg.models.cheap.join(", ") || "none (frontier everywhere)"}`);
+    console.log(`  on cheap  ${cfg.cheap_roles.join(", ") || "no role (frontier everywhere)"}`);
     console.log(`  routing   ${cfg.routing}`);
     console.log(`
 ${b("Next")}`);
@@ -537,7 +547,7 @@ Commands:
                                                Copy the skill, register the mnm MCP server and the
                                                guard hooks that enforce it (--no-hooks: skill only)
   setup     [--yes] [--hosts a,b] [--viewer side|browser|off]
-            [--frontier "a,b"] [--cheap "a,b"|none] [--routing cross-family|same]
+            [--frontier "a,b"] [--cheap "a,b"|none] [--cheap-roles scout|none] [--routing cross-family|same]
                                                Write ~/.mnm/config.json (interactive on a TTY;
                                                --yes uses defaults, never prompts)
   doctor                                       Check Python, Node, config, installed hosts

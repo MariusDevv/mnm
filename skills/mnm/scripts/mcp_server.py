@@ -60,9 +60,10 @@ TOOLS = [
                                     "new: start a fresh session in this chat (a new try or a new subject). "
                                     "continue: pick up the project's latest session (only when the user asks to resume)."}},
          "required": ["goal", "mode"]}},
-    {"name": "mnm_setup", "description": "Save the models the USER named for MnM's reviewers (best first, e.g. 'codex:gpt-6-luna, claude:claude-opus-5-5'). Only call with the user's own answer, never your choice.",
+    {"name": "mnm_setup", "description": "Save the models the USER named for MnM's reviewers (best first, e.g. 'codex:gpt-6-luna, claude:claude-opus-5-5', or 'opencode:<provider>/<model>'). Only call with the user's own answer, never your choice.",
      "inputSchema": {"type": "object", "properties": {
          "frontier": {"type": "string"}, "cheap": {"type": "string"},
+         "cheap_roles": {"type": "string", "description": "Roles the user allowed on the cheap models: 'scout' or 'none'. Reviewers never."},
          "routing": {"type": "string", "enum": ["cross-family", "same"]},
          "user_said": {"type": "string", "description": "The user's words, quoted"}},
          "required": ["frontier", "user_said"]}},
@@ -203,7 +204,8 @@ class Server:
             return "The user declined to choose models. MnM can't run reviews without them; ask the user how to proceed."
         return mnmconfig.needs_user_message()
 
-    def save_models(self, frontier: str, routing: Optional[str] = None, viewer: Optional[str] = None, cheap: Optional[str] = None) -> dict:
+    def save_models(self, frontier: str, routing: Optional[str] = None, viewer: Optional[str] = None, cheap: Optional[str] = None,
+                    cheap_roles: Optional[str] = None) -> dict:
         models = [m.strip() for m in frontier.split(",") if m.strip()]
         for m in models:
             mnmconfig.parse_model(m)  # raises with a clear message if the CLI can't be told
@@ -211,6 +213,10 @@ class Server:
         cfg.setdefault("models", {})["frontier"] = models
         if cheap is not None:
             cfg["models"]["cheap"] = [m.strip() for m in cheap.split(",") if m.strip() and m.strip() != "none"]
+            for m in cfg["models"]["cheap"]:
+                mnmconfig.parse_model(m)
+        if cheap_roles is not None:
+            cfg["cheap_roles"] = [r.strip() for r in cheap_roles.split(",") if r.strip() in mnmconfig.CHEAP_OK]
         if routing:
             cfg["routing"] = routing
         if viewer:
@@ -281,10 +287,12 @@ class Server:
             "", guard.RULES])
 
     def t_setup(self, a: dict) -> str:
-        cfg = self.save_models(a["frontier"], a.get("routing"), None, a.get("cheap"))
+        cfg = self.save_models(a["frontier"], a.get("routing"), None, a.get("cheap"), a.get("cheap_roles"))
         cfg["models_user_said"] = a.get("user_said", "")
         mnmconfig.save(cfg)
-        return f"Saved. Reviewer models: {', '.join(cfg['models']['frontier'])} (routing {cfg.get('routing', 'cross-family')})."
+        cheap = cfg["models"].get("cheap") or []
+        return (f"Saved. Reviewer models: {', '.join(cfg['models']['frontier'])} (routing {cfg.get('routing', 'cross-family')})."
+                + (f" Cheap: {', '.join(cheap)}, used by: {', '.join(cfg.get('cheap_roles') or []) or 'no role'}." if cheap else ""))
 
     def t_council(self, a: dict) -> str:
         self.adopt_session()

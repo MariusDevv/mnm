@@ -2,7 +2,7 @@
 
 For questions such as "how should I prove X?", "how would I make this service faster?", "how should I fine-tune Y?" or "how do I test whether Z causes W?". No ledger and no chat panel. Config step 0 in SKILL.md still applies, because the reviewers need models.
 
-1. **Pin the problem down.** Write what is asked, who uses the answer, what "right" or "good" means, and the constraints (data, compute, money, time, tools). Ask the user only what you can't infer, in one message.
+1. **Grill first: pin the problem down.** Write what is asked, who uses the answer, what "right" or "good" means, and the constraints (data, compute, money, time, tools). Read the packet's USER RULES and USER DECISIONS first and never re-ask them. Then ask what you can't infer as **2 to 4 multiple-choice questions**, each about a decision that changes the work (scope, target, budget, what counts as done, when to stop and ask): `mnm_ask` kind `choice`, 2 to 4 concrete options, your recommendation first and marked "(recommended)", the user's own answer always allowed. Without the panel, ask them in one message. Save each answer with `memory.py add --kind decision --who user --text "<question>: <answer>"`. Skip the grill only when the request is already fully specified, and say so in one line.
 2. **Frame it more than one way** for anything non-trivial (SKILL.md, how to work, step 2).
 3. **Draft a plan.** Approach, how the answer will be checked, the cheapest decisive first step. Mark each claim as known or assumed.
 4. **Wake the Scout and the Socratic Questioner in parallel,** each with its role file, the domain pack, the plan and the constraints (plus `memory.py packet` if `.mnm` exists).
