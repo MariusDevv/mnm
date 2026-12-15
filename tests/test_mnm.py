@@ -610,6 +610,29 @@ class TestUserRulesAndDecisions(unittest.TestCase):
             self.assertIn("rule/retired", listed)
 
 
+class TestMultiAsk(unittest.TestCase):
+    def test_multi_select_keeps_picks_and_own_answer(self):
+        sys.path.insert(0, str(SCRIPTS_DIR))
+        import asks
+        with tempfile.TemporaryDirectory() as tmp:
+            st = Path(tmp) / ".mnm"
+            with self.assertRaises(ValueError):
+                asks.create(st, "multi", "Which?")  # needs options
+            a = asks.create(st, "multi", "Which should the PR include?", ["Code (recommended)", "Docs", "Tests"])
+            with self.assertRaises(ValueError):
+                asks.answer(st, a["id"], [], "")
+            rec = asks.answer(st, a["id"], ["Code (recommended)", "Tests"], "and a changelog")
+            self.assertEqual(rec["answer"]["values"], ["Code (recommended)", "Tests"])
+            self.assertEqual(rec["answer"]["note"], "and a changelog")
+            self.assertEqual(rec["answer"]["value"], "Code (recommended); Tests; and a changelog")
+            b = asks.create(st, "multi", "Anything else?", ["A", "B"])
+            self.assertEqual(asks.answer(st, b["id"], [], "only my own idea")["answer"]["values"], [])
+            r = run_py(SCRIPTS_DIR / "asks.py", "ask", "--dir", str(st), "--kind", "multi", "--question", "q",
+                       "--options", "a, with comma|b")
+            self.assertEqual(json.loads(r.stdout)["options"], ["a, with comma", "b"])
+            self.assertIn("multi", (SCRIPTS_DIR / "chat_server.py").read_text(encoding="utf-8").split("data-mpick")[0][-2000:])
+
+
 class TestResearchChecks(unittest.TestCase):
     """checks.py: math (Lean), software performance, science and agent-made tools."""
 
